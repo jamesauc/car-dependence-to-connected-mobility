@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving Cairo Forward</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a student project site, clear and confident, academic text
+   IDEA a Cairo transit line map: the project rides from today's gridlock to a connected 2050, stage by stage
+   PICTURE a night street scene: a jammed road of stamped cars below, a green transit line gliding above toward 2050
+   COLOUR asphalt #1f2228 hero, taxi/road-marking yellow #ffc61a, transit green #00a36c for the preferred future, coral #e5484d for harm
+   TYPE Cairo (local lettering) for headings + Inter for text
+   LAYOUT title across the top of the hero with the street scene full-bleed beneath; sections as full-width bands; stack under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171b);--ink:light-dark(#16181d,#eceef1);--soft:light-dark(#5b606b,#a7adb8);--line:light-dark(#e3e4e8,#2c3038);--panel:light-dark(#f6f6f3,#1d2026);--yellow:#ffc61a;--yel-soft:light-dark(#fff6d6,#2a2615);--green:light-dark(#00895b,#2ec98c);--green-soft:light-dark(#e3f5ec,#13281f);--coral:light-dark(#d93b40,#ff7a7e);--asphalt:#1f2228}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+.who{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px;font-weight:600;margin-bottom:6px}
+.who i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+.sols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:10px}
+.sol{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.sol summary{list-style:none;cursor:pointer;display:flex;gap:14px;align-items:center;padding:14px 16px;background:color-mix(in srgb,var(--c) 26%,var(--bg))}
+.sol summary::-webkit-details-marker{display:none}
+.sol summary::after{content:"+";margin-left:auto;flex:none;font:800 26px/1 Cairo,sans-serif;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#16181d}
+.sol[open] summary::after{content:"−"}
+.sol summary:focus-visible{outline:4px solid var(--ink);outline-offset:-4px}
+.sol summary svg{flex:none;width:58px;height:58px;border-radius:50%;background:var(--c)}
+.sol summary b{display:block;font:700 19px/1.2 Cairo,sans-serif}
+.sol summary small{display:block;font-size:14px;color:var(--soft)}
+.sol .body{padding:6px 20px 16px}
+.sol ul{padding-left:1.2em;margin:.4em 0}
+.sol .out{background:var(--green-soft);padding:8px 12px;border-radius:8px}
+.sol .note{font-size:15px;color:var(--soft)}
+.links{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.role{font-size:13px;font-weight:600;padding:2px 9px 2px 22px;border-radius:99px;border:1px solid var(--line);position:relative}
+.role::before{content:"";position:absolute;left:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--r)}
+.glow{transform-box:fill-box;transform-origin:center;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:.35;scale:.9}50%{opacity:.9;scale:1.08}}
+.blink{animation:blink 3s steps(1) infinite}
+@keyframes blink{0%{fill:#e5484d}33%{fill:#ffc61a}66%{fill:#2ec98c}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.train{animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Cairo,Inter,sans-serif;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(34px,5.4vw,56px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,42px);font-weight:800}
+h3{font-size:24px;font-weight:700;margin-top:1.6em}
+h4{font-size:19px;font-weight:700;margin-top:1.2em}
+p,li{max-width:72ch}
+a{color:var(--green)}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(32px,4.5vw,68px) max(5vw,16px)}
+.muted{color:var(--soft)}
+.small{font-size:14px}
+nav.top{position:sticky;top:0;z-index:5;background:var(--asphalt);color:#fff;border-bottom:4px solid var(--yellow)}
+nav.top .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px);scrollbar-width:none}
+nav.top a{flex:none;color:#fff;text-decoration:none;font:600 15px Inter,sans-serif;padding:14px 12px;min-height:44px;display:flex;align-items:center;gap:8px;border-radius:6px}
+nav.top a:hover,nav.top a:focus-visible{background:#ffffff1f;outline:none}
+nav.top i{width:12px;height:12px;border-radius:50%;border:3px solid var(--c,#fff);display:inline-block}
+.hero{background:var(--asphalt);color:#fff;padding:0}
+.hero .intro{padding:clamp(28px,4vw,56px) max(5vw,16px) 0}
+.hero .intro .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end}
+.hero p{color:#d6d9df;font-size:17.5px}
+.hero h1 span{color:var(--yellow)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid #ffffff33}
+.facts div{padding:12px 10px 4px 0}
+.facts b{display:block;font:800 clamp(24px,3vw,34px)/1 Cairo,sans-serif;color:var(--yellow)}
+.facts span{font-size:13.5px;color:#c9ccd3}
+.scene{display:block;width:100%;height:clamp(220px,30vw,380px);margin-top:20px}
+.train{animation:glide 14s linear infinite}
+@keyframes glide{from{transform:translateX(-420px)}to{transform:translateX(1300px)}}
+.cover{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.members{list-style:none;padding:0;margin:0}
+.members li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.members li:last-child{border:0}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;background:var(--yellow);color:#1f2228;font:800 15px/34px Cairo,sans-serif;text-align:center}
+.todo{background:var(--yel-soft);border-radius:4px;padding:0 4px}
+.route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:28px;position:relative}
+.route a{text-decoration:none;color:inherit;padding:44px 18px 6px 0;position:relative;display:block}
+.route a::before{content:"";position:absolute;top:16px;left:0;right:0;height:8px;background:var(--c)}
+.route a::after{content:"";position:absolute;top:8px;left:0;width:24px;height:24px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.route b{font:700 20px Cairo,sans-serif;display:block}
+.route span{font-size:14.5px;color:var(--soft)}
+.stagehead{background:var(--c);color:#16181d;padding:clamp(28px,3.5vw,48px) max(5vw,16px)}
+.stagehead p{font-size:17.5px;margin:0;max-width:80ch}
+.stagehead h2{margin-bottom:.3em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15.5px;margin:12px 0 8px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--panel)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars{margin:10px 0}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.bar .t{height:22px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--c,var(--coral))}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+figure{margin:18px 0}
+figcaption{font-size:13.5px;color:var(--soft);margin-top:6px}
+.fig{position:relative;min-height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-family:Inter,sans-serif}
+.callout{border-left:5px solid var(--c,var(--yellow));background:var(--panel);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.callout p{margin:.3em 0}
+.futures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+.futures .card{border-top:6px solid var(--c)}
+.futures h4{margin-top:0}
+.sdf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sdf ul{padding-left:1.1em;margin:.3em 0}
+.timeline{list-style:none;padding:0;margin:16px 0;border-left:8px solid var(--green);margin-left:10px}
+.timeline li{position:relative;padding:4px 0 18px 26px;max-width:none}
+.timeline li::before{content:"";position:absolute;left:-17px;top:8px;width:26px;height:26px;border-radius:50%;background:var(--bg);border:6px solid var(--green)}
+.timeline .yr{font:800 24px/1.2 Cairo,sans-serif;color:var(--green)}
+.timeline .now::before{border-color:var(--yellow);background:var(--yellow)}
+.timeline .now .yr{color:var(--ink)}
+.tl-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:14px;margin-top:4px;font-size:15.5px}
+.tl-grid b{display:block;font-size:13px;color:var(--soft);font-weight:600}
+.lesson{border:1px solid var(--line);border-radius:14px;margin:26px 0;overflow:hidden}
+.lesson>header{background:var(--c);color:#16181d;padding:18px 22px}
+.lesson>header h3{margin:0}
+.lesson .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px 26px;padding:18px 22px;background:var(--panel)}
+.lesson .meta b{display:block;font-size:13.5px;color:var(--soft)}
+.act{padding:16px 22px;border-top:1px solid var(--line);display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:16px}
+.act .time{font:800 22px/1 Cairo,sans-serif}
+.act .time small{display:block;font:500 13px Inter,sans-serif;color:var(--soft);margin-top:4px}
+.act h4{margin:0 0 .3em}
+.act ol,.act ul{padding-left:1.2em;margin:.3em 0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--line);margin:2px 4px 2px 0}
+.tag.fut{background:var(--yellow);color:#16181d}
+.refs p{padding-left:2em;text-indent:-2em;margin:0 0 .8em;max-width:none;overflow-wrap:anywhere}
+footer{background:var(--asphalt);color:#c9ccd3;font-size:14.5px}
+footer a{color:var(--yellow)}
+.explore{text-align:center}
+.explore h2{margin-bottom:.2em}
+.hint{font-size:15px;color:var(--soft);margin:0 auto 18px}
+.bubbles{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:clamp(14px,3vw,36px);padding:16px 0}
+.bub{--s:clamp(168px,21vw,224px);width:var(--s);height:var(--s);flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 58%,color-mix(in srgb,var(--c) 78%,#000));color:#16181d;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;box-shadow:0 14px 24px -12px color-mix(in srgb,var(--c) 70%,#000),inset 0 -10px 20px #0002;animation:float 6s ease-in-out infinite;animation-delay:var(--d,0s);transition:transform .25s;position:relative}
+.bub:hover,.bub:focus-visible{transform:scale(1.07);outline:none}
+.bub:focus-visible{box-shadow:0 0 0 4px var(--bg),0 0 0 8px var(--ink)}
+.bub::after{content:"";position:absolute;top:12%;left:21%;width:22%;height:11%;border-radius:50%;background:#ffffff8c;transform:rotate(-32deg);pointer-events:none}
+.bub svg{width:44%;height:auto;margin-bottom:4px}
+.bub b{font:800 21px/1.1 Cairo,sans-serif}
+.bub span{font-size:13.5px;line-height:1.3;max-width:12em}
+.bub.sm{--s:clamp(122px,13vw,146px);padding:10px}
+.bub.sm svg{width:40%}
+.bub.sm b{font-size:16px}
+.bub.on{box-shadow:0 0 0 5px var(--bg),0 0 0 10px var(--c)}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -14px}}
+.stage[hidden]{display:none}
+.stagehead .wrap{display:grid;grid-template-columns:minmax(0,1fr) clamp(110px,15vw,180px);gap:24px;align-items:center}
+.stagehead .ill svg{display:block;width:100%;height:auto}
+.pager{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin-top:40px;padding-top:22px;border-top:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border-radius:99px;font-weight:600;text-decoration:none;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.go{background:var(--asphalt);color:#fff;border-color:transparent}
+.btn:hover,.btn:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.lesson>header{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lesson>header::after{content:"+";flex:none;font:800 30px/1 Cairo,sans-serif;width:44px;height:44px;border-radius:50%;background:#ffffff80;display:grid;place-items:center}
+.lesson.open>header::after{content:"−"}
+.lesson>header:focus-visible{outline:4px solid var(--ink);outline-offset:-4px}
+.lesson:not(.open) .meta,.lesson:not(.open) .act{display:none}
+.puff{animation:puff 3s ease-in infinite}
+@keyframes puff{0%{opacity:0;transform:translateY(8px)}30%{opacity:.85}100%{opacity:0;transform:translateY(-22px)}}
+.flow{stroke-dasharray:6 10;animation:flow 1.4s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 4s ease-in-out infinite}
+@keyframes sway{0%,100%{rotate:-3deg}50%{rotate:3deg}}
+.ride{animation:ride 12s linear infinite}
+@keyframes ride{from{transform:translateX(-140px)}to{transform:translateX(640px)}}
+.busgo{animation:busgo 16s linear infinite}
+@keyframes busgo{from{transform:translateX(-200px)}to{transform:translateX(640px)}}
+.smog{animation:smog 7s ease-in-out infinite alternate}
+@keyframes smog{from{transform:translateX(-16px);opacity:.3}to{transform:translateX(16px);opacity:.6}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 40s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:14px 0 6px}
+.phases>div{padding:0 14px 0 0;position:relative}
+.phases>div::before{content:"";display:block;height:12px;background:var(--c);margin-bottom:12px}
+.phases>div:first-child::before{border-radius:6px 0 0 6px}
+.phases>div:last-child::before{border-radius:0 6px 6px 0}
+.phases b{font:800 22px/1.1 Cairo,sans-serif;white-space:nowrap}
+.phases p{margin:.3em 0;font-size:15.5px}
+.phases span{font-size:13px;font-weight:600;color:var(--soft)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.kpis>div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:start}
+.kpis i{grid-row:span 2;font:800 24px/44px Cairo,sans-serif;width:44px;height:44px;border-radius:50%;text-align:center;font-style:normal}
+.kpis i.dn{background:var(--green-soft);color:var(--green)}
+.kpis i.up{background:var(--yel-soft);color:light-dark(#8a6400,#ffc61a)}
+.kpis b{font-size:16px;line-height:1.3}
+.kpis span{font-size:13.5px;color:var(--soft);margin-top:4px}
+.final{margin-top:28px;background:var(--asphalt);color:#e9ebee;border-radius:16px;padding:clamp(22px,3vw,36px);border-left:10px solid #2ec98c}
+.final .big{font:800 clamp(26px,3.4vw,38px)/1.1 Cairo,sans-serif;color:#fff;margin:0 0 .4em;max-width:none}
+.final .hash{font:700 20px Cairo,sans-serif;color:#ffc61a;margin:.4em 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:900px){.sols{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.phases{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px}.phases>div::before{border-radius:6px!important}.hero .intro .wrap,.cover,.two{grid-template-columns:minmax(0,1fr)}.futures,.sdf{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+.kpis,.phases{grid-template-columns:minmax(0,1fr)}
+.stagehead .wrap{grid-template-columns:minmax(0,1fr) 88px;gap:14px}
+.bub{--s:150px}.bub span{display:none}.bub.sm{--s:112px}
+.tl-grid{grid-template-columns:minmax(0,1fr)}
+.act{grid-template-columns:minmax(0,1fr);gap:6px}
+.bar{grid-template-columns:6.5em minmax(0,1fr) 4.2em;font-size:13.5px}
+table{font-size:13.5px}
+th,td{padding:7px 5px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}
+.stack td::before{content:attr(data-l);font-weight:600;color:var(--soft);font-size:13px}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="top" aria-label="Sections">
+<div class="wrap">
+<a href="#overview"><i style="--c:#fff"></i>Overview</a>
+<a href="#stage1"><i style="--c:#ffc61a"></i>Stage 1: Needs</a>
+<a href="#stage2"><i style="--c:#ff8a5c"></i>Stage 2: Futures</a>
+<a href="#solutions"><i style="--c:#7fd8d0"></i>Solutions</a>
+<a href="#stage3"><i style="--c:#2ec98c"></i>Stage 3: Learning</a>
+<a href="#team"><i style="--c:#fff"></i>Team &amp; reflection</a>
+<a href="#references"><i style="--c:#fff"></i>References</a>
+</div>
+</nav>
+
+<header class="hero" id="top">
+<div class="intro">
+<div class="wrap">
+<div>
+<h1>Moving Cairo forward: from <span>car dependence</span> to connected mobility</h1>
+<p>We're five AUC students who spend way too much of our lives stuck in Cairo traffic. In this project we look at why our city depends so much on cars, where that leads by 2050 if nothing changes, and how three lessons for 13-year-olds in Nasr City could help change it.</p>
+</div>
+<div class="facts" aria-label="Key figures">
+<div><b>~26M</b><span>people in Greater Cairo (AFP, 2026)</span></div>
+<div><b>6–25</b><span>km/h peak speeds on surface streets (World Bank, 2014)</span></div>
+<div><b>4%</b><span>of GDP lost to congestion each year (World Bank, 2012)</span></div>
+</div>
+</div>
+</div>
+<svg class="scene" viewBox="0 0 1200 380" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Illustration: a jammed road of cars at dusk, with a green transit train gliding above it">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2228"/><stop offset="1" stop-color="#3a3340"/></linearGradient>
+<linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8a86b" stop-opacity=".0"/><stop offset="1" stop-color="#e8a86b" stop-opacity=".28"/></linearGradient>
+<g id="car"><rect x="0" y="10" width="58" height="18" rx="6"/><path d="M10 10 L18 0 H40 L48 10Z"/><rect x="20" y="3" width="9" height="7" fill="#9fb4c8" opacity=".55"/><rect x="31" y="3" width="9" height="7" fill="#9fb4c8" opacity=".55"/><circle cx="14" cy="28" r="6" fill="#111"/><circle cx="44" cy="28" r="6" fill="#111"/><rect x="0" y="14" width="5" height="4" fill="#ffd27a"/><rect x="53" y="14" width="5" height="4" fill="#ff5b5b"/></g>
+<g id="bld"><rect width="40" height="120"/></g>
+</defs>
+<rect width="1200" height="380" fill="url(#sky)"/>
+<rect x="640" width="560" height="380" fill="#1d6b52" opacity=".22"/>
+<g class="spin"><g stroke="#ffc61a" stroke-width="4" stroke-linecap="round" opacity=".7" id="rays"></g></g>
+<circle cx="1050" cy="70" r="30" fill="#ffc61a"/>
+<g fill="#2b2a33" id="skyline"></g>
+<rect y="120" width="1200" height="180" fill="url(#haze)"/>
+<g fill="#4a4652">
+<rect x="160" y="150" width="10" height="150"/><rect x="150" y="140" width="30" height="14" rx="4"/><path d="M155 140 L165 112 L175 140Z"/>
+<rect x="890" y="170" width="8" height="130"/><circle cx="894" cy="166" r="9"/>
+<rect x="960" y="182" width="7" height="118"/><circle cx="963.5" cy="178" r="7"/>
+</g>
+<rect x="0" y="196" width="1200" height="14" fill="#5d6470"/>
+<rect x="0" y="210" width="1200" height="4" fill="#3d424b"/>
+<g fill="#5d6470"><rect x="120" y="214" width="16" height="70"/><rect x="420" y="214" width="16" height="70"/><rect x="720" y="214" width="16" height="70"/><rect x="1020" y="214" width="16" height="70"/></g>
+<g class="train">
+<rect x="0" y="160" width="380" height="36" rx="14" fill="#00a36c"/>
+<rect x="0" y="160" width="380" height="9" rx="4" fill="#3fd39a"/>
+<g fill="#d9fff0" opacity=".9" id="win"></g>
+<rect x="0" y="186" width="380" height="6" fill="#00734c"/>
+</g>
+<rect x="0" y="284" width="1200" height="96" fill="#16181c"/>
+<rect x="640" y="284" width="560" height="96" fill="#14231d"/>
+<rect x="640" y="356" width="560" height="24" fill="#0f5c40"/>
+<g fill="#ffc61a" id="dash"></g>
+<g id="cars"></g>
+<g fill="#7d7f86" id="smog"></g>
+<g id="trees"></g>
+<clipPath id="clean"><rect x="640" y="250" width="560" height="130"/></clipPath>
+<g clip-path="url(#clean)">
+<g class="busgo"><g transform="translate(640 290)">
+<rect width="168" height="40" rx="9" fill="#00a36c"/><rect width="168" height="9" rx="4" fill="#3fd39a"/>
+<g fill="#d9fff0"><rect x="12" y="12" width="22" height="13" rx="2"/><rect x="40" y="12" width="22" height="13" rx="2"/><rect x="68" y="12" width="22" height="13" rx="2"/><rect x="96" y="12" width="22" height="13" rx="2"/><rect x="124" y="12" width="30" height="13" rx="2"/></g>
+<text x="20" y="35" font-size="9" font-weight="700" fill="#fff" style="stroke:none">BRT · ELECTRIC</text>
+<circle cx="30" cy="40" r="7" fill="#111"/><circle cx="138" cy="40" r="7" fill="#111"/></g></g>
+<g class="ride"><g transform="translate(640 350)" id="bikes"></g></g>
+</g>
+<text x="1184" y="246" text-anchor="end" fill="#3fd39a" font-size="17" font-weight="700" style="stroke:#1f2228">2050: connected Cairo →</text>
+</svg>
+</header>
+
+<section class="band" id="overview">
+<div class="wrap cover">
+<div>
+<h2>Project overview</h2>
+<p>Greater Cairo is one of the ten biggest cities in the world (United Nations, 2025). Most of its roads are full of private cars and taxis, and every year more people buy cars. The result is long commutes, dirty air, road deaths and big money losses. The government opened a new BRT bus line in 2025 and the East Nile Monorail in 2026 (Morsy, 2025, 2026). But new lines only help if people actually use them.</p>
+<p><strong>Stage 1</strong> shows, with local evidence, why this problem needs action now. <strong>Stage 2</strong> uses the Futures Literacy Lab (Reveal, Reframe, Rethink) to compare the future we are heading for with the future we want, a "Connected Cairo" in 2050, and plans the steps to get there. Our <strong>six solutions</strong> show what the government, communities and individuals can do. <strong>Stage 3</strong> is <em>Move Smart, Cairo!</em>, three lessons for Grade 8 students (ages 13–14) at a prep school in Nasr City, mixing Science, Technology, Engineering, ESD, Arts and Maths (STE²AM).</p>
+<p class="muted small">EDUC 3011, The American University in Cairo, Fall 2026. Instructors: H. Eldeghaidy and Amal Yasser.</p>
+</div>
+<aside class="card">
+<h3 style="margin-top:0">Group members</h3>
+<ul class="members">
+<li><span class="dot">AS</span><span>Abdallah Sawy</span></li>
+<li><span class="dot">J</span><span>James</span></li>
+<li><span class="dot">M</span><span>Mohamed</span></li>
+<li><span class="dot">Y</span><span>Youssef</span></li>
+<li><span class="dot">MA</span><span>Marwan Amr</span></li>
+</ul>
+<p class="small muted" style="margin-bottom:0">ESD pillars: environmental, social and economic. SDGs: 11, 9, 3 and 13.</p>
+</aside>
+</div>
+</section>
+
+<section class="band explore" id="explore" style="background:var(--panel)">
+<div class="wrap">
+<h2>Explore the project</h2>
+<p class="hint">Tap a bubble to open a stage. Each stage ends with a button to the next one.</p>
+<div class="bubbles">
+<a class="bub" href="#stage1" style="--c:#ffc61a;--d:0s"><svg data-icon="s1" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Stage 1</b><span>Needs analysis: the issue, evidence and gap</span></a>
+<a class="bub" href="#stage2" style="--c:#ff8a5c;--d:-2s"><svg data-icon="s2" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Stage 2</b><span>Futures: probable, possible, preferred and backcasting</span></a>
+<a class="bub" href="#stage3" style="--c:#2ec98c;--d:-4s"><svg data-icon="s3" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Stage 3</b><span>Learning: three lessons and nine activities</span></a>
+</div>
+<div class="bubbles">
+<a class="bub sm" href="#solutions" style="--c:#7fd8d0;--d:-2.5s"><svg data-icon="sl" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Solutions</b></a>
+<a class="bub sm" href="#team" style="--c:#8fc1ff;--d:-1s"><svg data-icon="tm" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Team</b></a>
+<a class="bub sm" href="#references" style="--c:#d9c2ff;--d:-3s"><svg data-icon="rf" viewBox="0 0 120 120" aria-hidden="true"></svg><b>References</b></a>
+<a class="bub sm" href="#all" style="--c:#e6e8ec;--d:-5s"><svg data-icon="al" viewBox="0 0 120 120" aria-hidden="true"></svg><b>Show all</b></a>
+</div>
+</div>
+</section>
+
+<!-- ================= STAGE 1 ================= -->
+<section id="stage1" class="stage">
+<div class="stagehead" style="--c:#ffc61a"><div class="wrap"><div>
+<h2>Stage one: Needs analysis</h2>
+<p>Greater Cairo's growing traffic and dependence on private cars harm everyone who lives there, and the problem is getting worse faster than the solutions are arriving.</p>
+</div><div class="ill"><svg data-icon="s1" viewBox="0 0 120 120" aria-hidden="true"></svg></div></div></div>
+
+<div class="band"><div class="wrap">
+<div class="two">
+<div>
+<h3 style="margin-top:0">What the issue is</h3>
+<p>Our issue is the <strong>increase of traffic and dependence on private transportation in Greater Cairo</strong>. About 26 million people live in Greater Cairo (AFP, 2026), and its streets are full of private cars and taxis. At rush hour, traffic on normal streets moves at only 6 to 25 km/h (World Bank, 2014).</p>
+<p>Cars are increasing much faster than people. Egypt had 6.6 million licensed vehicles in 2012 and 9.9 million in 2017, so the number of cars grew about four times faster than the population (Business Forward, n.d., citing CAPMAS). By 2025 there were 11.05 million, and 2.84 million of them were in Cairo Governorate alone (Ahram Online, 2026a).</p>
+<p>The way the city is built makes it worse. New areas like New Cairo and 6th of October City are much harder to walk or cycle in than older parts of the city, so people there need a car (Eldeeb &amp; Masoumi, 2023). Running a car in Cairo is also fairly cheap, so drivers have little reason to share rides or switch to the bus or metro (World Bank, 2014).</p>
+</div>
+<div>
+<figure>
+<h4 style="margin-top:0">Licensed vehicles in Egypt keep climbing</h4>
+<div class="bars" style="--c:#e5484d">
+<div class="bar"><span>2012</span><span class="t"><i style="width:59.7%"></i></span><span class="v">6.6M</span></div>
+<div class="bar"><span>2017</span><span class="t"><i style="width:89.6%"></i></span><span class="v">9.9M</span></div>
+<div class="bar"><span>2025</span><span class="t"><i style="width:100%"></i></span><span class="v">11.05M</span></div>
+</div>
+<figcaption>Figure 1. Licensed vehicles in Egypt, millions. Chart made by the group using CAPMAS data reported in Business Forward (n.d.) and Ahram Online (2026a).</figcaption>
+</figure>
+<figure>
+<h4>Road deaths in Egypt rose again in 2025</h4>
+<div class="bars" style="--c:#e5484d">
+<div class="bar"><span>2023</span><span class="t"><i style="width:100%"></i></span><span class="v">5,861</span></div>
+<div class="bar"><span>2024</span><span class="t"><i style="width:89.7%"></i></span><span class="v">5,260</span></div>
+<div class="bar"><span>2025</span><span class="t"><i style="width:99.5%"></i></span><span class="v">5,829</span></div>
+</div>
+<figcaption>Figure 2. Road accident deaths in Egypt, 2023–2025. Chart made by the group using CAPMAS data reported in Gamal El-Din (2024) and Ahram Online (2026b).</figcaption>
+</figure>
+</div>
+</div>
+
+<h3>Who is affected</h3>
+<p>Everyone is affected: socially, economically and environmentally. The effects are not equal, though, and the groups below are hit hardest.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Group</th><th>How they are affected</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>Commuters and workers</td><td>Hours lost in traffic every day, which means lost income and productivity.</td><td>Commuters lose more than 2 billion hours a year, worth over EGP 14 billion (Business Forward, n.d.).</td></tr>
+<tr><td>Low-income residents without cars</td><td>They rely on crowded, unreliable microbuses and cannot reach many jobs in the new cities.</td><td>The new cities house 1.33 million people, but only about 65,000 jobs there can be reached within an hour by public transport (Business Forward, n.d.).</td></tr>
+<tr><td>Pedestrians and children</td><td>Streets are built for cars, with few safe crossings or sidewalks.</td><td>Pedestrians were the largest group of road deaths in 2023, with 2,199 of 5,861 (Gamal El-Din, 2024). Cairo had the most road deaths of any governorate in 2025, with 779 (Ahram Online, 2026b).</td></tr>
+<tr><td>Everyone's health</td><td>Vehicle exhaust is the biggest single source of fine particles (PM2.5) in the air.</td><td>Road transport causes 33% of PM2.5 in Greater Cairo. Air pollution is linked to about 18,000 premature deaths a year in the city (Clean Air Fund, 2023).</td></tr>
+<tr><td>Drivers themselves</td><td>Car users breathe polluted air inside their own vehicles.</td><td>Drivers in cars without air conditioning were exposed to PM2.5 levels of up to 119 µg/m³ on cross-city routes (Abbass et al., 2020).</td></tr>
+<tr><td>The national economy</td><td>Wasted fuel, accidents, poor health and lost time are costly.</td><td>Congestion costs up to EGP 50 billion (US$8 billion) a year, or up to 4% of GDP. That is four times the usual 1% for comparable cities (World Bank, 2012).</td></tr>
+</tbody></table></div>
+
+<h3>Why it is urgent</h3>
+<p>As the population grows, people will keep using private cars unless there is an effective, well-planned and environmentally friendly public transport system. That means more traffic and more damage to the environment and the economy. Four facts show this is already happening:</p>
+<ul>
+<li><strong>The city is growing faster than expected.</strong> In 2014 the World Bank predicted 24 million people by 2027 (World Bank, 2014). Cairo already has about 26 million (AFP, 2026), and it could reach 38 million by 2050 (Clean Air Fund, 2023).</li>
+<li><strong>Climate targets for transport are weak.</strong> Egypt's updated climate plan aims to cut transport emissions by only 7% below business-as-usual by 2030, so transport emissions will keep growing (Climate Action Tracker, 2025).</li>
+<li><strong>Road deaths are rising again.</strong> After falling in 2023 and 2024, road deaths rose 10.8% in 2025 to 5,829 (Ahram Online, 2026b).</li>
+<li><strong>Decisions made now lock in the future.</strong> New BRT and monorail lines opened in 2025–2026 (Morsy, 2025, 2026). Whether people use them, or keep driving, will shape the city for decades.</li>
+</ul>
+
+<div class="callout"><p><strong>Comparing and questioning our sources.</strong> The World Bank's 4% of GDP number uses data from around 2010. There are many more cars now, so the real cost is probably higher today. Government sources call the new monorail green transport (Morsy, 2026), but critics say its EGP 20–80 tickets are too expensive for many workers and that few commuters use it (AFP, 2026). Transport planners have also said for years that once people own a car, a new train line alone rarely gets them to leave it (Japan International Cooperation Agency [JICA], 2002). So building new lines is needed, but it is not enough.</p></div>
+
+<h3>The gap our project fills</h3>
+<p>Our project fills the gap between today's <strong>dependence on private cars</strong> and a preferred future with a <strong>good, efficient and environmentally friendly transport system</strong> that people choose to use instead of their cars.</p>
+<p>Right now, most of the effort goes into <strong>building things</strong>: new roads, the BRT, the monorail and new metro lines. Egypt's Active Mobility Strategy 2025–2034 admits that most streets are designed for cars, which causes traffic, pollution and danger (Institute for Transportation and Development Policy [ITDP], 2026). Much less effort goes into the <strong>people</strong> who are supposed to change how they travel, and what they believe about cars.</p>
+<p>That is where our project comes in. We work with young people, because today's 13- and 14-year-olds will be in their thirties in 2050. They will be the ones deciding whether to buy a car or use public transport. Our lessons are for <strong>Grade 8 students (ages 13–14) at a prep school in Nasr City</strong>, where the new monorail starts and some of Cairo's busiest roads pass. Students study their own trip to school and their own school street, then imagine and plan a better future.</p>
+
+<h3>ESD dimensions, SDGs and STE²AM</h3>
+<div class="sdf">
+<div class="card"><h4 style="margin-top:0">Environmental</h4><p>Fewer car trips mean lower greenhouse gas emissions and less PM2.5, the pollutant most linked to traffic in Cairo (Clean Air Fund, 2023).</p></div>
+<div class="card"><h4 style="margin-top:0">Economic</h4><p>Less congestion means less time lost, less wasted fuel and less wear on vehicles. That could recover part of the 4% of GDP lost every year (World Bank, 2012).</p></div>
+<div class="card"><h4 style="margin-top:0">Social</h4><p>Better transport improves the daily commute, access to jobs and schools, road safety and public health, especially for people who do not own cars.</p></div>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>SDG and target</th><th>Why it matters in Greater Cairo</th></tr></thead>
+<tbody>
+<tr><td><strong>SDG 11</strong> Sustainable cities and communities (11.2 transport, 11.6 air quality)</td><td>Safe, affordable, accessible transport for all is the heart of our issue. Only about 4 km of metro exists per million residents, among the lowest of any megacity (Clean Air Fund, 2023).</td></tr>
+<tr><td><strong>SDG 9</strong> Industry, innovation and infrastructure (9.1)</td><td>The BRT, monorail and metro are new infrastructure. Our project asks how they can be connected and used well.</td></tr>
+<tr><td><strong>SDG 3</strong> Good health and well-being (3.6 road deaths, 3.9 pollution)</td><td>Road deaths in Cairo were the highest of any governorate in 2025 (Ahram Online, 2026b), and traffic is the largest source of PM2.5 (Clean Air Fund, 2023).</td></tr>
+<tr><td><strong>SDG 13</strong> Climate action (13.2)</td><td>Transport is one of only three sectors in Egypt's climate plan, and its target is weak (Climate Action Tracker, 2025).</td></tr>
+</tbody></table></div>
+<p><strong>STE²AM links.</strong> <em>Science:</em> what car exhaust contains and how it affects health and climate. <em>Technology:</em> route planners and transit data. <em>Engineering:</em> designing safer streets and networks. <em>ESD:</em> balancing the three pillars. <em>Arts:</em> visual campaigns and street design. <em>Mathematics:</em> statistics, rates and CO₂ calculations. Stage 3 shows how each is used.</p>
+<div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#stage2">Next: Stage 2 →</a></div>
+</div></div>
+</section>
+
+<!-- ================= STAGE 2 ================= -->
+<section id="stage2" class="stage">
+<div class="stagehead" style="--c:#ff8a5c"><div class="wrap"><div>
+<h2>Stage two: Futures context</h2>
+<p>Following the Futures Literacy Lab, Reveal gave us our projected future, Reframe opened up possible futures and our preferred one, and Rethink gave us our backcasting pathway.</p>
+</div><div class="ill"><svg data-icon="s2" viewBox="0 0 120 120" aria-hidden="true"></svg></div></div></div>
+
+<div class="band"><div class="wrap">
+<div class="two">
+<div>
+<h3 style="margin-top:0">1. Projected future: "Gridlock 2050"</h3>
+<p><strong>Where things are heading.</strong> The number of cars keeps going up (Ahram Online, 2026a), and Greater Cairo could reach 38 million people by 2050 (Clean Air Fund, 2023). Egypt's climate plan only aims to cut transport emissions by 7% compared with doing nothing by 2030 (Climate Action Tracker, 2025). And most new neighbourhoods are built for cars (Eldeeb &amp; Masoumi, 2023).</p>
+<p>If nothing changes, Cairo in 2050 will have more cars, longer commutes and dirtier air. The new monorail and BRT will run, but mostly for people who cannot afford a car. Car owners will stay in traffic. Microbuses will remain crowded and unregulated, and streets will stay unsafe for walking.</p>
+<p>On the futures cone, this is the <strong>projected</strong> future: what happens if today's trends simply continue. The projected line runs through the middle of the <strong>probable</strong> zone, so Gridlock 2050 is also our most probable future.</p>
+<p><strong>Why this is likely, not just a guess.</strong> Three things push in the same direction. First, people buy more cars as they earn more, unless the city has very good public transport early on, like Singapore and Hong Kong (World Bank, n.d.). Second, the city is already built around cars, so many trips are hard to make on foot or by bus (Eldeeb &amp; Masoumi, 2023). Third, the government's targets are weak (Climate Action Tracker, 2025). These feed each other in a loop: more cars lead to more roads, more roads lead to more car-based suburbs, and those lead to even more cars. The loop keeps going unless something breaks it.</p>
+</div>
+<div>
+<figure>
+<div class="fig" id="cone"><svg aria-label="Futures cone diagram"></svg></div>
+<figcaption>Figure 3. The futures cone for our issue. Gridlock 2050 is the projected, business-as-usual line through the middle of the probable zone, and Connected Cairo is our preferred future. Diagram made by the group, adapted from the futures cone used in class.</figcaption>
+</figure>
+<div class="callout" style="--c:#ff8a5c">
+<p><strong>Reveal: our anticipatory assumption</strong></p>
+<p>"We assume that <strong>once Cairo citizens can afford a car, they will always choose it over public transport</strong>, because a car means comfort, safety, status and freedom."</p>
+<p><strong>Where it comes from:</strong> our families and friends, who see a car as a sign of success; car advertising; our own experience of getting to AUC in New Cairo, which is hard without a car; and even transport planning reports, which state that owners are hard to win back to transit (JICA, 2002).</p>
+</div>
+</div>
+</div>
+
+<h3>2. Possible futures</h3>
+<p><strong>Reframe:</strong> What if our assumption is wrong? What if people don't always want a car, and just pick whatever is fastest, cheapest, safest and most respected? Then Cairo's future depends on how good the other options are, not on how many people can afford a car. That opens up very different futures.</p>
+<div class="futures">
+<div class="card" style="--c:#8b8f99"><h4>A. Electric gridlock</h4><p><strong>What changes:</strong> petrol cars are replaced by electric cars. Exhaust falls, but congestion and road deaths stay the same.</p><p><strong>Who is affected:</strong> car owners gain cleaner air and lower fuel costs. People without cars are still left out, and the streets are still unsafe.</p></div>
+<div class="card" style="--c:#e5484d"><h4>B. Two-speed Cairo</h4><p><strong>What changes:</strong> modern monorails and BRT link the wealthy new cities and the New Capital. Older, dense districts keep relying on microbuses.</p><p><strong>Who is affected:</strong> middle-class residents of new cities gain. Low-income residents of older and informal areas fall further behind.</p></div>
+<div class="card" style="--c:#00a36c"><h4>C. Connected Cairo</h4><p><strong>What changes:</strong> metro, BRT, monorail and formalised electric microbuses work as one network with one ticket, linked by safe walking and cycling streets. A car becomes optional.</p><p><strong>Who is affected:</strong> most residents gain. Microbus drivers, fuel stations and parking businesses must adapt.</p></div>
+</div>
+
+<h3>3. Preferred future: "Connected Cairo 2050"</h3>
+<p>We chose <strong>Connected Cairo</strong>. It is the only possible future that improves all three ESD pillars and serves people with and without cars. A different car technology (A) or a network for some districts only (B) would not do that.</p>
+<div class="sdf">
+<div class="card" style="border-top:6px solid var(--green)"><h4 style="margin-top:0">People would see…</h4><ul><li>Green BRT and bus-only lanes on main roads such as Abbas El-Akkad Street, with buses passing stopped cars.</li><li>Shaded, wide sidewalks, safe crossings and bike racks outside every school instead of double-parked cars.</li><li>Live arrival screens and route maps in Arabic and English at every stop.</li></ul></div>
+<div class="card" style="border-top:6px solid var(--green)"><h4 style="margin-top:0">People would do…</h4><ul><li>A student in Nasr City takes an electric feeder bus to the monorail with one card, in a predictable 25 minutes.</li><li>Families walk to the market, clinic and school in "15-minute neighbourhoods."</li><li>Former microbus drivers drive licensed electric minibuses on mapped routes with fixed fares.</li></ul></div>
+<div class="card" style="border-top:6px solid var(--green)"><h4 style="margin-top:0">People would feel…</h4><ul><li>Safe: parents let children walk or cycle to school, and women feel safe on clean, well-lit transport.</li><li>Calm and in control: journeys take a known time, with no fighting for a microbus seat.</li><li>Proud: Cairo becomes a model for other African megacities instead of a warning.</li></ul></div>
+</div>
+<h4>How it differs from the projected future</h4>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Projected: Gridlock 2050</th><th>Preferred: Connected Cairo 2050</th></tr></thead>
+<tbody>
+<tr><td>Main way to travel</td><td>Private car and taxi. Transit only for those without a car.</td><td>One connected public network plus walking and cycling. The car is optional.</td></tr>
+<tr><td>Streets</td><td>Wider roads, few crossings, unsafe for walking.</td><td>Space shared fairly: bus lanes, sidewalks, trees and crossings.</td></tr>
+<tr><td>Air and climate</td><td>PM2.5 and CO₂ from transport keep rising.</td><td>Transport emissions fall each year, and the air is visibly cleaner.</td></tr>
+<tr><td>Who benefits</td><td>Mainly car owners and new-city residents.</td><td>Most residents, especially low-income people, children, women and the elderly.</td></tr>
+</tbody></table></div>
+<p><strong>SDGs it supports:</strong> 11.2 and 11.6 (sustainable transport and air quality), 3.6 and 3.9 (fewer road and pollution deaths), 9.1 (connected infrastructure) and 13.2 (climate action). <strong>Whose interests it serves:</strong> commuters, people without cars, children and parents, women, older people and people with disabilities. <strong>Who may be left out:</strong> microbus drivers and owners, unless they are brought into the new system; the fuel and parking industries; and residents of gated suburbs built only for cars.</p>
+<div class="callout" style="--c:#ff8a5c"><p><strong>Reframe: what changes if our assumption is wrong.</strong> If people don't always prefer cars, the goal changes from <em>moving more cars</em> to <em>moving more people</em>. Money goes to sidewalks, feeder buses and cheaper fares instead of new bridges. Education matters too: if habits can change, young people can be part of the change.</p></div>
+
+<h3 id="stage2-path">4. Backcasting pathway</h3>
+<p>We started from our preferred future in 2050 and worked backwards to today, asking at each step: "What needs to be true by then for the next step to happen?"</p>
+<ol class="timeline">
+<li><div class="yr">2050: Connected Cairo</div><div class="tl-grid"><div><b>What is true</b>Most daily trips in Greater Cairo are made by public transport, walking or cycling, and transport emissions are falling.</div><div><b>Who makes it happen</b>All residents, as the outcome of the steps below.</div><div><b>Linked SDGs</b>11, 3, 9, 13</div></div></li>
+<li><div class="yr">2045</div><div class="tl-grid"><div><b>What must be true</b>Public and active transport are the normal first choice. Car ownership has stopped growing.</div><div><b>Who</b>The 2026 Grade 8 learners, now adults aged about 32, along with employers offering transit passes.</div><div><b>Linked SDGs</b>11.2, 13.2</div></div></li>
+<li><div class="yr">2040</div><div class="tl-grid"><div><b>What must be true</b>All microbuses are licensed, electric and mapped into the network. One fare covers every mode.</div><div><b>Who</b>Ministry of Transport and microbus operators, with retraining for drivers.</div><div><b>Linked SDGs</b>11.2, 8, 9.1</div></div></li>
+<li><div class="yr">2035</div><div class="tl-grid"><div><b>What must be true</b>All three BRT phases and both monorail lines are linked to the metro by feeder buses. Every school has a safe walking route.</div><div><b>Who</b>Government transport authorities, the Ministry of Housing (Active Mobility Strategy) and governorates.</div><div><b>Linked SDGs</b>9.1, 3.6</div></div></li>
+<li><div class="yr">2030</div><div class="tl-grid"><div><b>What must be true</b>A single smart card works on metro, BRT, monorail and buses, with student and low-income discounts. Sustainable mobility is taught in prep schools.</div><div><b>Who</b>Ministry of Transport and Ministry of Education.</div><div><b>Linked SDGs</b>11.2, 4.7</div></div></li>
+<li><div class="yr">2028</div><div class="tl-grid"><div><b>What must be true</b>A "Safe Routes to School" pilot runs in Nasr City, using learner street audits as evidence.</div><div><b>Who</b>Pilot schools, Nasr City district and parents.</div><div><b>Linked SDGs</b>3.6, 11.2</div></div></li>
+<li class="now"><div class="yr">Now (2026–2027): first step</div><div class="tl-grid"><div><b>What we do</b>Run <em>Move Smart, Cairo!</em> (Stage 3) in one Nasr City prep school. Learners audit their school street and share a backcasting plan with their school and district.</div><div><b>Who</b>Our group, one partner school and its Grade 8 teachers.</div><div><b>Linked SDGs</b>4.7, 11</div></div></li>
+</ol>
+<div class="two">
+<div>
+<h4>Why this first step, now?</h4>
+<p>It is cheap, it can start this term, and it goes after the root of the problem: the belief that everyone will want a car. It reaches the people who will be adults in 2050. The students' street checks and photos also give real local evidence for the 2028 Safe Routes pilot.</p>
+</div>
+<div>
+<h4>The biggest obstacle, and how to handle it</h4>
+<p><strong>Obstacle:</strong> people still see a car as a sign of status and safety, and new transport can be expensive. A monorail ticket of EGP 20–80 is about half a day's pay for many workers (AFP, 2026). <strong>How to deal with it:</strong> push for one cheap, shared ticket first (the 2030 step), show people the real time and money they would save (like students do in Lesson 1), and make public transport something young people are proud to use.</p>
+</div>
+</div>
+<div class="callout" style="--c:#ff8a5c">
+<p><strong>Rethink: what changed in our thinking</strong></p>
+<p>At first, our draft pathway was mostly about building more lines: more metro, more monorail, more BRT. Comparing our projected and preferred futures changed this in three ways:</p>
+<ol>
+<li>The projected future <em>already includes</em> new lines that most commuters cannot use or reach (AFP, 2026). So we moved <strong>walking routes, feeder buses and affordable fares</strong> earlier in the pathway.</li>
+<li>Our Reveal assumption was about people's beliefs, so we moved <strong>education from the end of the pathway to the first step</strong>.</li>
+<li>When we asked who would be left out, we noticed <strong>microbus drivers</strong> and added the 2040 step to include them, rather than replace them.</li>
+</ol>
+</div>
+<div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#solutions">Next: Our solutions →</a></div>
+</div></div>
+</section>
+<!-- ================= SOLUTIONS ================= -->
+<section id="solutions" class="stage">
+<div class="stagehead" style="--c:#7fd8d0"><div class="wrap"><div>
+<h2>Our proposed solutions</h2>
+<p>Reducing traffic in Cairo and Giza needs the government, the community and individuals to work together. Our vision is fewer private cars, better public transport, and cleaner, safer cities. Here are six solutions and where each fits on our backcasting pathway.</p>
+</div><div class="ill"><svg data-icon="sl" viewBox="0 0 120 120" aria-hidden="true"></svg></div></div></div>
+<div class="band"><div class="wrap">
+<div class="who" aria-label="Who acts">
+<span><i style="background:#2d5b8a"></i>Government</span><span><i style="background:#ff8a5c"></i>Community, schools and businesses</span><span><i style="background:#00a36c"></i>Individuals</span>
+</div>
+<p class="muted">Tap a solution to see the details.</p>
+<div class="sols">
+
+<details class="sol" style="--c:#00a36c"><summary><svg data-icon="bus" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>1. Improve public transportation</b><small>Faster, cleaner, more comfortable buses, metro and trains</small></span></summary>
+<div class="body">
+<p>The government should make buses, metro lines and trains faster, cleaner and more comfortable, so they become a real alternative to the car.</p>
+<ul><li>Improve air quality by adding more electric buses.</li><li>Extend metro service to more residential areas.</li><li>Run more buses during rush hours.</li><li>Make public transit affordable for students and employees.</li><li>Improve bus timetables and cut waiting times.</li></ul>
+<p class="out"><b>Expected outcome:</b> more people choose public transport over private cars, with less traffic and pollution.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2026–2035</a></span><span class="tag">SDG 11.2, 13</span><span class="role" style="--r:#2d5b8a">Government</span></p>
+</div></details>
+
+<details class="sol" style="--c:#ffc61a"><summary><svg data-icon="car2" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>2. Encourage carpooling</b><small>Share one car with people going the same way</small></span></summary>
+<div class="body">
+<p>Carpooling means sharing one car with others who are travelling to the same place.</p>
+<ul><li>Promote student carpooling to college.</li><li>Encourage staff to carpool to work.</li><li>Develop carpool apps that match people heading in the same direction.</li><li>Give special parking spots to shared cars.</li></ul>
+<p class="out"><b>Expected outcome:</b> fewer cars on the roads, with less traffic and fuel use.</p>
+<p class="note">Our note: carpooling is a <em>bridge</em> solution. It cuts cars quickly, for example on the trip to AUC in New Cairo, while the transit network grows.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2026–2030</a></span><span class="tag">SDG 11, 13</span><span class="role" style="--r:#ff8a5c">Community</span><span class="role" style="--r:#00a36c">Individuals</span></p>
+</div></details>
+
+<details class="sol" style="--c:#2ec98c"><summary><svg data-icon="bike" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>3. More bicycle lanes and walking facilities</b><small>A safer city for people who walk and cycle</small></span></summary>
+<div class="body">
+<p>People who walk and cycle should be able to do so safely.</p>
+<ul><li>Design dedicated bicycle lanes.</li><li>Build safe pedestrian crossings.</li><li>Improve sidewalks.</li><li>Add bicycle parking near schools, colleges and metro stations.</li><li>Create green walking spaces in neighbourhoods.</li></ul>
+<p class="out"><b>Expected outcome:</b> fewer car trips for short distances, better well-being and less traffic.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2030–2035</a></span><span class="tag">SDG 3.6, 11.2</span><span class="tag">Lesson: <a href="#a23">2.3</a></span><span class="role" style="--r:#2d5b8a">Government</span></p>
+</div></details>
+
+<details class="sol" style="--c:#8fc1ff"><summary><svg data-icon="light" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>4. Use technology to manage traffic</b><small>Smart lights, sensors and live traffic apps</small></span></summary>
+<div class="body">
+<p>Technology can control the flow of traffic and remove unnecessary delays.</p>
+<ul><li>Install smart traffic lights that change their timing with traffic flow.</li><li>Use cameras and sensors to track traffic and congestion.</li><li>Develop apps that show traffic conditions and suggest other routes.</li><li>Improve road planning using traffic data.</li></ul>
+<p class="out"><b>Expected outcome:</b> traffic flows more smoothly, and drivers spend less time waiting in heavy traffic.</p>
+<p class="note">Our note: smoother roads can attract even more cars. To avoid that, smart lights should also give buses priority at junctions.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2035–2042</a></span><span class="tag">SDG 9.1, 11</span><span class="tag">Lesson: <a href="#a22">2.2</a></span><span class="role" style="--r:#2d5b8a">Government</span></p>
+</div></details>
+
+<details class="sol" style="--c:#d9c2ff"><summary><svg data-icon="home" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>5. Create quality residential neighbourhoods</b><small>Services within easy reach of home</small></span></summary>
+<div class="body">
+<p>Daily services should be close to where people live.</p>
+<ul><li>Build schools, hospitals, supermarkets and workplaces near residential areas.</li><li>Create communities that can be reached by public transit.</li><li>Design walking and cycling links between key places.</li><li>Support businesses that let employees work from home where possible.</li></ul>
+<p class="out"><b>Expected outcome:</b> people need fewer car journeys for daily activities.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2035–2042</a></span><span class="tag">SDG 11.3, 8</span><span class="role" style="--r:#2d5b8a">Government</span><span class="role" style="--r:#ff8a5c">Businesses</span></p>
+</div></details>
+
+<details class="sol" style="--c:#ff8a5c"><summary><svg data-icon="mega" viewBox="0 0 120 120" aria-hidden="true"></svg><span><b>6. Raise awareness and educate people</b><small>Understand how the way we travel affects others</small></span></summary>
+<div class="body">
+<p>People should be aware of how their way of travelling affects the environment and society.</p>
+<ul><li>Run awareness sessions in schools and universities.</li><li>Teach students about air pollution and sustainable transport.</li><li>Promote public transportation.</li><li>Share educational videos and posters on social media.</li><li>Organise activities that promote walking, cycling and carpooling.</li></ul>
+<p class="out"><b>Expected outcome:</b> people take more personal responsibility for their transport choices.</p>
+<p class="note">This is our <strong>first step</strong> on the pathway, and it is what our learning programme in <a href="#stage3">Stage 3</a> puts into practice.</p>
+<p class="links"><span class="tag">Timeline: <a href="#sol-time">2026–2030 (first step)</a></span><span class="tag">SDG 4.7, 11</span><span class="tag">Lessons: <a href="#lesson1">1</a>–<a href="#lesson3">3</a></span><span class="role" style="--r:#ff8a5c">Schools</span><span class="role" style="--r:#00a36c">Individuals</span></p>
+</div></details>
+
+</div>
+<h3>Our recommended solution: all six together</h3>
+<p>We don't think one solution alone can fix traffic in Egypt. Our recommended solution uses all six together: better public transport, carpooling, bike lanes and sidewalks, smart technology, better city planning and public awareness. They help each other. For example, awareness campaigns bring more people onto new buses, and smart traffic lights that let buses go first make the bus faster than driving.</p>
+
+<h3 id="sol-time">Implementation timeline</h3>
+<div class="phases">
+<div style="--c:#ffc61a"><b>2026–2030</b><p>Expand awareness campaigns, improve bus schedules and add more carpooling options.</p><span>Solutions 1, 2, 6</span></div>
+<div style="--c:#ffb347"><b>2030–2035</b><p>Expand public transit and add more bicycle and pedestrian facilities.</p><span>Solutions 1, 3</span></div>
+<div style="--c:#7fd8d0"><b>2035–2042</b><p>Add more smart traffic systems and build connected residential communities.</p><span>Solutions 4, 5</span></div>
+<div style="--c:#2ec98c"><b>2042–2050</b><p>Make sustainable transport the best choice for most everyday trips.</p><span>All six together</span></div>
+</div>
+<p class="small muted">This timeline matches our <a href="#stage2-path">Stage 2 backcasting pathway</a>, which starts with education now and ends with a Connected Cairo in 2050.</p>
+
+<h3>How we will measure success</h3>
+<p>We will know our solutions are working when we see:</p>
+<div class="kpis">
+<div><i class="dn">↓</i><b>Fewer private cars used for daily journeys</b><span>Baseline: 11.05 million licensed vehicles in 2025 (Ahram Online, 2026a)</span></div>
+<div><i class="dn">↓</i><b>Shorter average travel time at peak hours</b><span>Baseline: surface speeds of 6–25 km/h at peak times (World Bank, 2014)</span></div>
+<div><i class="up">↑</i><b>More people using buses, the metro and trains</b><span>Baseline: only about 4 km of metro per million residents (Clean Air Fund, 2023)</span></div>
+<div><i class="dn">↓</i><b>Less traffic pollution and air pollution</b><span>Baseline: road transport causes 33% of PM2.5 (Clean Air Fund, 2023)</span></div>
+<div><i class="dn">↓</i><b>Fewer road accidents</b><span>Baseline: 5,829 road deaths in Egypt in 2025 (Ahram Online, 2026b)</span></div>
+<div><i class="up">↑</i><b>More people walking and cycling</b><span>Baseline: low walkability in new extensions (Eldeeb &amp; Masoumi, 2023)</span></div>
+</div>
+
+<div class="final">
+<p class="big">Less traffic, cleaner air and a better future for Egypt</p>
+<p>By 2050, we believe Egypt can have cleaner, safer and less crowded cities. Getting there needs cooperation between the government and society. Better infrastructure and technology, together with people who choose to travel together, can make the difference.</p>
+<p class="hash">#Ride2WorkTogether</p>
+</div>
+<div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#stage3">Next: Stage 3 →</a></div>
+</div></div>
+</section>
+
+
+<!-- ================= STAGE 3 ================= -->
+<section id="stage3" class="stage">
+<div class="stagehead" style="--c:#2ec98c"><div class="wrap"><div>
+<h2>Stage three: Learning environment</h2>
+<p><em>Move Smart, Cairo!</em> is a three-lesson unit in which Grade 8 learners investigate their own commute, redesign their own school street and backcast to a connected Cairo in 2050.</p>
+</div><div class="ill"><svg data-icon="s3" viewBox="0 0 120 120" aria-hidden="true"></svg></div></div></div>
+
+<div class="band"><div class="wrap">
+<div class="two">
+<div>
+<h3 style="margin-top:0">Setting and target audience</h3>
+<div class="scroll"><table class="stack"><tbody>
+<tr><th>Learners</th><td>Grade 8 (2nd year prep), ages 13–14, a class of about 30</td></tr>
+<tr><th>Setting</th><td>Formal: a prep school in Nasr City, Cairo, near the start of the East Nile Monorail. Lessons take place in the classroom and on the school's own street (place-based learning).</td></tr>
+<tr><th>Time</th><td>Three 90-minute lessons, one a week. They can run in Science and Social Studies periods or as an integrated STE²AM project.</td></tr>
+<tr><th>Approach</th><td>Student-centred. The teacher is a facilitator who scaffolds group work, in line with Vygotsky's zone of proximal development.</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3 style="margin-top:0">Objectives</h3>
+<p>By the end of the unit, learners will be able to:</p>
+<ol>
+<li><strong>Analyse</strong> class commute data to compare the time, cost and CO₂ of different ways to travel. <span class="muted small">(Pathway: 2030 fares and data)</span></li>
+<li><strong>Explain</strong> how car exhaust (CO₂ and PM2.5) affects health and climate. <span class="muted small">(SDG 3.9, 13)</span></li>
+<li><strong>Evaluate</strong> the safety and walkability of their school street using an audit checklist. <span class="muted small">(Pathway: 2028 Safe Routes)</span></li>
+<li><strong>Design</strong> and build a model of a safer, people-first school street. <span class="muted small">(Pathway: 2035)</span></li>
+<li><strong>Identify</strong> an assumption about Cairo's transport future and <strong>imagine</strong> futures where it is false. <span class="muted small">(Futures thinking)</span></li>
+<li><strong>Create</strong> a backcasting timeline and a public message for the school community. <span class="muted small">(Pathway: first step)</span></li>
+</ol>
+</div>
+</div>
+
+<p class="muted">Tap a lesson to open or close its three activities.</p>
+<article class="lesson open" id="lesson1">
+<header style="--c:#ffc61a"><h3>Lesson 1: How does our class move?</h3></header>
+<div class="meta">
+<div><b>Time</b>90 minutes, in the classroom</div>
+<div><b>Objectives</b>1 and 2</div>
+<div><b>Materials</b>Commute survey (one per learner), chart paper, markers, calculators, sticky notes, a photo of rush hour on a Cairo bridge, index cards, petroleum jelly, tape</div>
+<div><b>Teacher notes</b>Send the 5-question commute survey home a week before (mode, minutes, distance in km, daily cost in EGP, how it feels). Keep personal data anonymous.</div>
+</div>
+<div class="act" id="a11"><div class="time">15<small>minutes</small></div><div><h4>Activity 1.1: The commute wall</h4><p>Show a rush-hour photo of a Cairo bridge. In a think-pair-share, learners answer: <em>How did you get to school today? How long did it take? How did it feel?</em> Each learner writes their mode and one feeling on a sticky note and places it on a class "commute wall" grouped by mode.</p><span class="tag">ESD social</span><span class="tag">Communication</span></div></div>
+<div class="act" id="a12"><div class="time">40<small>minutes</small></div><div><h4>Activity 1.2: Commute data detectives</h4><ol><li>In groups of five, learners tally the class surveys: the percentage using each mode, average minutes and average daily cost.</li><li>They draw a bar chart of mode share and compare it with the class's guesses.</li><li>Using carbon factors per passenger-km, they calculate the CO₂ of a 10 km trip by each mode. The factors are about 170 g for a petrol car, 96 g for a bus, 28 g for a metro or tram, and close to zero for walking (Ritchie, 2023). For example, a car trip: 10 × 170 = 1,700 g = 1.7 kg.</li><li>Each group writes one sentence: "If 5 car users in our class switched to the metro for a school year, we would save … kg of CO₂."</li></ol><figure><div class="bars" style="--c:#00a36c"><div class="bar"><span>Petrol car</span><span class="t"><i style="width:100%;background:#e5484d"></i></span><span class="v">170 g</span></div><div class="bar"><span>Bus</span><span class="t"><i style="width:56.5%;background:#ff8a5c"></i></span><span class="v">96 g</span></div><div class="bar"><span>Electric car</span><span class="t"><i style="width:27.6%"></i></span><span class="v">47 g</span></div><div class="bar"><span>Metro or tram</span><span class="t"><i style="width:16.5%"></i></span><span class="v">28 g</span></div><div class="bar"><span>Walking</span><span class="t"><i style="width:.5%"></i></span><span class="v">~0 g</span></div></div><figcaption>Figure 4. Approximate CO₂-equivalent per passenger-km, a learner handout. Chart made by the group using UK data from Ritchie (2023). Cairo values will differ; ask learners why. Microbuses are not listed, so have learners estimate them.</figcaption></figure><span class="tag">Mathematics</span><span class="tag">ESD economic</span><span class="tag">Critical thinking</span></div></div>
+<div class="act" id="a13"><div class="time">35<small>minutes</small></div><div><h4>Activity 1.3: What comes out of the exhaust?</h4><p>A short mini-lesson on what car exhaust contains (CO₂, nitrogen oxides and PM2.5) and how each affects lungs and the climate. Share the fact that road transport causes about a third of Cairo's PM2.5 (Clean Air Fund, 2023). Learners then build "particle catchers": index cards coated with petroleum jelly. They tape one at the school gate and one on a classroom window, and predict which will be dirtier. The cards are collected in Lesson 2. Exit ticket: "One thing that surprised me today is…"</p><span class="tag">Science</span><span class="tag">ESD environmental</span><span class="tag">Inquiry</span></div></div>
+</article>
+
+<article class="lesson" id="lesson2">
+<header style="--c:#ff8a5c"><h3>Lesson 2: Our street, redesigned</h3></header>
+<div class="meta">
+<div><b>Time</b>90 minutes, on the school street and in the classroom</div>
+<div><b>Objectives</b>3 and 4</div>
+<div><b>Materials</b>Audit checklist, clipboards, measuring tape, one phone or tablet per group with a map app, the particle cards from Lesson 1, cardboard, coloured paper, recycled boxes, glue, scissors, toy cars</div>
+<div><b>Teacher notes</b>Get the school's permission for a supervised walk. Use safety vests, keep learners on the school side of the street, and have one adult per group.</div>
+</div>
+<div class="act" id="a21"><div class="time">30<small>minutes</small></div><div><h4>Activity 2.1: Street audit walk</h4><ol><li>Learners walk around the school block in groups. They count vehicles passing in 2 minutes and score the sidewalks, crossings, shade, lighting and the nearest bus or microbus stop from 1 to 5.</li><li>They photograph one problem and one good feature.</li><li>They collect the particle cards and compare the gate card with the window card. Was their prediction right?</li></ol><span class="tag">Place-based</span><span class="tag">Science</span><span class="tag">ESD social</span></div></div>
+<div class="act" id="a22"><div class="time">20<small>minutes</small></div><div><h4>Activity 2.2: Race across Cairo (route planner)</h4><p>Using a map app, each group plans the same trip, from the school to a city landmark, by car, by metro or monorail plus walking, and by bus. They record the rush-hour time and estimate the cost for each. Discussion: <em>Which was fastest? Which was cheapest? Which would you choose, and why? What would make you choose differently?</em></p><span class="tag">Technology</span><span class="tag">Mathematics</span><span class="tag">ESD economic</span></div></div>
+<div class="act" id="a23"><div class="time">40<small>minutes</small></div><div><h4>Activity 2.3: Engineering challenge: a people-first school street</h4><p>Using the engineering design cycle (ask, imagine, plan, create, improve), groups build a tabletop model of their school street, redesigned. The model must include a safe crossing, a wider sidewalk, a bus or BRT stop, shade, and a place to park bikes. Each group has a budget of 100 "street points," and each feature costs points (for example, crossing 15, trees 10, bus lane 30), so they must make trade-offs. The lesson ends with a gallery walk, where groups give each other one "glow" and one "grow."</p><span class="tag">Engineering</span><span class="tag">Arts</span><span class="tag">Mathematics</span><span class="tag">Collaboration</span></div></div>
+</article>
+
+<article class="lesson" id="lesson3">
+<header style="--c:#2ec98c"><h3>Lesson 3: Cairo 2050 Futures Lab</h3></header>
+<div class="meta">
+<div><b>Time</b>90 minutes, in the classroom, with an optional sharing session in a school assembly</div>
+<div><b>Objectives</b>5 and 6</div>
+<div><b>Materials</b>Assumption cards, masking tape to draw a futures cone on the floor, A3 paper for headlines, poster materials, timeline strips</div>
+<div><b>Teacher notes</b>This is the futures-thinking lesson. Stress that there is no "right" future; the goal is to see that more than one future is possible (Miller, 2018).</div>
+</div>
+<div class="act" id="a31"><div class="time">25<small>minutes</small></div><div><h4>Activity 3.1: Reveal and reframe card game</h4><p>Each group draws an assumption card, for example: "Everyone wants a car when they grow up," "Public transport is only for people who can't afford a car," "Streets are for cars," or "Walking in Cairo is always unsafe." Learners complete: "We assume that… It comes from…" (family, ads, experience). Then they <strong>flip it</strong>: "What if this is false?" and list two futures that become possible.</p><span class="tag fut">Futures thinking</span><span class="tag">Reflection</span><span class="tag">Critical thinking</span></div></div>
+<div class="act" id="a32"><div class="time">30<small>minutes</small></div><div><h4>Activity 3.2: Walk the futures cone</h4><p>The teacher tapes a large futures cone on the floor. Groups write a probable, a possible and a preferred Cairo 2050 on cards, then stand on the part of the cone where each belongs and explain why. Each group then writes a <strong>newspaper headline and a short story from their preferred 2050</strong>, using the audit photos and models from Lesson 2 as inspiration.</p><span class="tag fut">Futures thinking</span><span class="tag">Creativity</span><span class="tag">Arts</span></div></div>
+<div class="act" id="a33"><div class="time">35<small>minutes</small></div><div><h4>Activity 3.3: Backcast and act</h4><ol><li>Groups build a timeline from their preferred 2050 back to "this week," with four steps. For each step they write what must be true, by when, and who makes it happen.</li><li>The class votes on one first step it can take itself, such as a walk-to-school day, a poster campaign, or a letter to the district with the street audit photos.</li><li>Each group designs a campaign poster for that step. The posters are shown at a school exhibition or assembly.</li></ol><span class="tag fut">Futures thinking</span><span class="tag">Arts</span><span class="tag">ESD</span><span class="tag">Responsibility</span></div></div>
+</article>
+
+<h3 id="four-areas">How the lessons connect to four areas</h3>
+
+<h4>ESD dimensions</h4>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Dimension</th><th>Where it appears</th></tr></thead>
+<tbody>
+<tr><td>Environmental</td><td>CO₂ calculations in <a href="#a12">1.2</a>, the exhaust and particle catchers in <a href="#a13">1.3</a> and <a href="#a21">2.1</a>, and cleaner-air futures in <a href="#a32">3.2</a>.</td></tr>
+<tr><td>Social</td><td>Feelings about the commute in <a href="#a11">1.1</a>, street safety for pedestrians in <a href="#a21">2.1</a>, designing for all users in <a href="#a23">2.3</a>, and questioning who transit is "for" in <a href="#a31">3.1</a>.</td></tr>
+<tr><td>Economic</td><td>Daily travel cost in <a href="#a12">1.2</a>, time and money compared in <a href="#a22">2.2</a>, and the street-points budget in <a href="#a23">2.3</a>.</td></tr>
+</tbody></table></div>
+
+<h4>STE²AM</h4>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Discipline</th><th>What it contributes</th><th>Activities</th></tr></thead>
+<tbody>
+<tr><td>Science</td><td>Exhaust gases, PM2.5 and health; a simple particle investigation</td><td><a href="#a13">1.3</a>, <a href="#a21">2.1</a></td></tr>
+<tr><td>Technology</td><td>Map apps and real travel-time data to compare modes</td><td><a href="#a22">2.2</a></td></tr>
+<tr><td>Engineering</td><td>The design cycle to build a safer street within a budget</td><td><a href="#a23">2.3</a></td></tr>
+<tr><td>ESD</td><td>Balancing the three pillars; the futures thinking that runs through the unit</td><td>All, especially <a href="#a31">3.1</a>–<a href="#a33">3.3</a></td></tr>
+<tr><td>Arts</td><td>Model-making, headlines and campaign posters</td><td><a href="#a23">2.3</a>, <a href="#a32">3.2</a>, <a href="#a33">3.3</a></td></tr>
+<tr><td>Mathematics</td><td>Percentages, averages, bar charts, CO₂ multiplication, vehicle counts and budgets</td><td><a href="#a12">1.2</a>, <a href="#a21">2.1</a>, <a href="#a23">2.3</a></td></tr>
+</tbody></table></div>
+<p class="small"><strong>Honest note:</strong> all six disciplines are included, but <strong>Technology is the lightest</strong>. It appears fully in only one activity, because many Cairo prep schools have limited devices. Where devices are available, teachers can extend Activity 1.2 by entering the class data in a spreadsheet to make the charts.</p>
+
+<h4>21st century skills</h4>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Skill (4 Cs and 5 Rs)</th><th>Where learners practise it</th></tr></thead>
+<tbody>
+<tr><td>Critical thinking</td><td>Questioning data and carbon factors (<a href="#a12">1.2</a>) and questioning assumptions (<a href="#a31">3.1</a>)</td></tr>
+<tr><td>Creativity</td><td>Street models (<a href="#a23">2.3</a>) and 2050 headlines (<a href="#a32">3.2</a>)</td></tr>
+<tr><td>Collaboration</td><td>Group data analysis, audits and design in every lesson</td></tr>
+<tr><td>Communication</td><td>The commute wall (<a href="#a11">1.1</a>), gallery walk (<a href="#a23">2.3</a>) and campaign posters (<a href="#a33">3.3</a>)</td></tr>
+<tr><td>Readiness and resourcefulness</td><td>Building with recycled materials on a points budget (<a href="#a23">2.3</a>)</td></tr>
+<tr><td>Resilience and reflection</td><td>Improving designs after feedback (<a href="#a23">2.3</a>) and the exit ticket (<a href="#a13">1.3</a>)</td></tr>
+<tr><td>Responsibility</td><td>Choosing and carrying out a real first step for the school (<a href="#a33">3.3</a>)</td></tr>
+</tbody></table></div>
+
+<h4>Globalisation</h4>
+<p>Traffic and car dependence are shared problems of fast-growing cities around the world, and the lessons help learners see Cairo as part of that picture:</p>
+<ul>
+<li><strong>Global data, local meaning:</strong> in <a href="#a12">1.2</a>, learners use carbon factors measured in the UK (Ritchie, 2023) and discuss why Cairo's values might differ, such as older cars and crowded microbuses.</li>
+<li><strong>Shared climate:</strong> transport emissions in Cairo add to global warming. In <a href="#a13">1.3</a>, the teacher links this to Egypt's commitments under the Paris Agreement (Climate Action Tracker, 2025).</li>
+<li><strong>Learning from other cities:</strong> in <a href="#a32">3.2</a>, learners compare their headlines with real cities that changed course. One example is Pune, India, which put pedestrians and transit first and later topped a national quality-of-life ranking (Business Forward, n.d.).</li>
+<li><strong>Global trade:</strong> cars, fuel and even monorail trains are imported, so world prices and debt shape Cairo's choices. Learners discuss this when comparing trip costs in <a href="#a22">2.2</a>.</li>
+</ul>
+<div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#team">Next: Team and reflection →</a></div>
+</div></div>
+</section>
+
+<!-- ================= TEAM ================= -->
+<section id="team" class="band stage" style="background:var(--panel)">
+<div class="wrap two">
+<div>
+<h2>Who did what</h2>
+<ul class="members">
+<li><span class="dot">AS</span><span><strong>Abdallah Sawy</strong>: Stage 1 needs analysis (issue, people affected, ESD dimensions and SDGs)</span></li>
+<li><span class="dot">J</span><span><strong>James</strong>: Stage 2 probable and possible futures (Reveal and Reframe)</span></li>
+<li><span class="dot">M</span><span><strong>Mohamed</strong>: Stage 2 preferred future, backcasting pathway and Rethink</span></li>
+<li><span class="dot">Y</span><span><strong>Youssef</strong>: Stage 3 lessons, activities and the four areas</span></li>
+<li><span class="dot">MA</span><span><strong>Marwan Amr</strong>: Our proposed solutions (six solutions, timeline and success measures)</span></li>
+</ul>
+<p class="small muted">All members shared the research, references and website editing.</p>
+</div>
+<div>
+<h2>Reflection on the process</h2>
+<p>When we started, we thought new technology, like electric cars, would be enough to fix Cairo's traffic. Working on this project changed our minds. The Futures Literacy Lab made us admit our own assumption: that people will always choose a car once they can afford one. We realised we believe this ourselves, because many of us drive or are driven to AUC in New Cairo.</p>
+<p>The five of us split the work by stage. Abdallah wrote the needs analysis, James and Mohamed worked on the futures, Marwan wrote our six solutions, and Youssef designed the lessons. We met to connect the parts so the site tells one story, from the problem to the future we want to the lessons that start the change.</p>
+<p>The hardest part was finding recent, local evidence. A lot of the best research, like the World Bank traffic study, is more than ten years old, so we checked it against newer CAPMAS numbers and news reports. Backcasting was hard at first because we kept planning forwards. Starting from 2050 and asking "what must be true?" helped. Writing the solutions taught us that no single idea is enough, so we chose to combine all six and put them on a timeline. Rethink changed our plan the most: education moved from the last step to the first.</p>
+</div>
+<div style="grid-column:1/-1"><div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#references">Next: References →</a></div></div>
+</div>
+</section>
+
+<!-- ================= REFERENCES ================= -->
+<section id="references" class="band stage">
+<div class="wrap refs">
+<h2>References</h2>
+<p>Abbass, R. A., Kumar, P., &amp; El-Gendy, A. (2020). Car users exposure to particulate matter and gaseous air pollutants in megacity Cairo. <em>Sustainable Cities and Society, 56</em>, Article 102090. https://doi.org/10.1016/j.scs.2020.102090</p>
+<p>AFP. (2026, May 27). Cairo's new monorail glides above a city struggling below. <em>RTÉ News</em>. https://www.rte.ie/news/newslens/2026/0527/1575422-cairo-monorail/</p>
+<p>Ahram Online. (2026a). <em>Licensed vehicles in Egypt surged 6% to 11.05 mln in 2025</em>. https://english.ahram.org.eg/NewsContentMulti/566385/Multimedia.aspx</p>
+<p>Ahram Online. (2026b, June 25). <em>Road accident deaths in Egypt rise 10.8% to 5,829 in 2025: CAPMAS</em>. https://english.ahram.org.eg/News/571613.aspx</p>
+<p>Business Forward. (n.d.). <em>Reimagining our streets</em> [Summary of a policy paper by Alternative Policy Solutions]. The American University in Cairo. https://businessforwardauc.com/?p=6092</p>
+<p>Bybee, R. W. (2010). Advancing STEM education: A 2020 vision. <em>Technology and Engineering Teacher, 70</em>(1), 30–35.</p>
+<p>Clean Air Fund. (2023). <em>Cairo and air pollution</em>. In <em>From pollution to solution in Africa's cities</em>. https://www.cleanairfund.org/clean-air-africas-cities/cairo/</p>
+<p>Climate Action Tracker. (2025, October 23). <em>Egypt: Targets</em>. https://climateactiontracker.org/countries/egypt/targets/</p>
+<p>Eldeeb, S., &amp; Masoumi, H. (2023). Investigating walkability and bikeability in compact vs. new extensions: The case of Greater Cairo. <em>Frontiers in Built Environment, 9</em>, Article 1165996. https://doi.org/10.3389/fbuil.2023.1165996</p>
+<p>Gamal El-Din, E. (2024, May 18). 24.5% decrease in road fatalities in 2023 in Egypt: CAPMAS. <em>Ahram Online</em>. https://english.ahram.org.eg/NewsContent/1/1235/523833/Egypt/Urban--Transport/-decrease-in-road-fatalities-in--in-Egypt-CAPMAS.aspx</p>
+<p>Institute for Transportation and Development Policy. (2026). <em>Egypt active mobility strategy 2025–2034</em>. https://africa.itdp.org/wp-content/uploads/2026/01/EGYPT-ACTIVE-MOBILITY-STRATEGY-2025-2034-260122.pdf</p>
+<p>Japan International Cooperation Agency. (2002). <em>Cairo regional area transportation study (CREATS) phase I final report, Vol. III: Transport master plan</em>. https://openjicareport.jica.go.jp/pdf/11709938_06.pdf</p>
+<p>Miller, R. (Ed.). (2018). <em>Transforming the future: Anticipation in the 21st century</em>. UNESCO; Routledge.</p>
+<p>Morsy, A. (2025, December 28). 2025 yearender: From roads to rails. <em>Ahram Online</em>. https://english.ahram.org.eg/News/559111.aspx</p>
+<p>Morsy, A. (2026, May 14). Monorail opens to the public. <em>Al-Ahram Weekly</em>. https://english.ahram.org.eg/NewsContent/50/1201/567832/AlAhram-Weekly/Egypt/Monorail-opens-to-the-public-.aspx</p>
+<p>Ritchie, H. (2023). Which form of transport has the smallest carbon footprint? <em>Our World in Data</em>. https://ourworldindata.org/travel-carbon-footprint</p>
+<p>United Nations. (2025, November 18). <em>Cities are home to 45 per cent of the global population, with megacities continuing to grow, UN report finds</em> [Press release]. https://www.un.org/sustainabledevelopment/blog/2025/11/press-release-wup2025/</p>
+<p>Vasquez, J. A., Sneider, C., &amp; Comer, M. (2013). <em>STEM lesson essentials, grades 3–8: Integrating science, technology, engineering, and mathematics</em>. Heinemann.</p>
+<p>World Bank. (n.d.). <em>Benchmarking Cairo urban transport system</em> [Presentation]. https://www.worldbank.org/content/dam/Worldbank/document/Benchmarking-Cairo-Urban-Transport-System.pdf</p>
+<p>World Bank. (2012, August 21). <em>Cairo traffic is much more than a nuisance</em> [Feature story]. https://www.worldbank.org/en/news/feature/2012/08/21/cairo-traffic-much-more-than-nuisance</p>
+<p>World Bank. (2014). <em>Cairo traffic congestion study: Executive note</em>. https://hdl.handle.net/10986/18734</p>
+<div class="pager"><a class="btn" href="#explore">← All stages</a><a class="btn go" href="#top">Back to top ↑</a></div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p style="margin:0">Moving Cairo Forward, an EDUC 3011 group project, The American University in Cairo, 2026. <a href="#top">Back to top</a></p>
+</div>
+</footer>
+
+<script>
+{
+const ns='http://www.w3.org/2000/svg';
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const sky=document.getElementById('skyline');
+let x=0,h='';while(x<1200){const w=30+rnd()*50,ht=50+rnd()*110,y=196-ht;h+=`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${ht.toFixed(0)}"/>`;if(x>660&&w>38)h+=`<path d="M${(x+4).toFixed(0)} ${(y-1).toFixed(0)} l6 -9 h${(w-16).toFixed(0)} l-6 9z" fill="#2d5b8a"/><path d="M${(x+10).toFixed(0)} ${(y-10).toFixed(0)} h${(w-16).toFixed(0)}" stroke="#7fb3e6" stroke-width="1.5"/>`;x+=w+4}
+sky.innerHTML=h;
+let r='';for(let a=0;a<360;a+=30){const t=a*Math.PI/180;r+=`<line x1="${(1050+Math.cos(t)*40).toFixed(1)}" y1="${(70+Math.sin(t)*40).toFixed(1)}" x2="${(1050+Math.cos(t)*54).toFixed(1)}" y2="${(70+Math.sin(t)*54).toFixed(1)}"/>`}
+document.getElementById('rays').innerHTML=r;
+let sm='';for(let i=0;i<9;i++){const cx=30+i*66,cy=250+rnd()*22;sm+=`<ellipse class="smog" style="animation-delay:${(-i*0.8).toFixed(1)}s" cx="${cx}" cy="${cy.toFixed(0)}" rx="${(40+rnd()*24).toFixed(0)}" ry="${(12+rnd()*8).toFixed(0)}"/>`}
+document.getElementById('smog').innerHTML=sm;
+let tr='';for(let tx=668;tx<1200;tx+=58){const g=['#00a36c','#1fbf7f','#0d8a5c'][Math.floor(rnd()*3)];tr+=`<g class="sway" style="animation-delay:${(-rnd()*4).toFixed(1)}s"><rect x="${tx-3}" y="262" width="6" height="22" fill="#5a4030"/><circle cx="${tx}" cy="252" r="15" fill="${g}"/><circle cx="${tx-8}" cy="258" r="10" fill="${g}"/><circle cx="${tx+5}" cy="243" r="8" fill="#3fd39a" opacity=".7"/></g>`}
+document.getElementById('trees').innerHTML=tr;
+const bike=(bx,c)=>`<g transform="translate(${bx} 0)"><circle cx="0" cy="18" r="9" fill="none" stroke="#e6f5ec" stroke-width="2.5"/><circle cx="30" cy="18" r="9" fill="none" stroke="#e6f5ec" stroke-width="2.5"/><path d="M0 18 L12 6 L26 6 L30 18 M12 6 L16 18 L26 6" fill="none" stroke="${c}" stroke-width="3"/><path d="M14 4 L20 -12 L26 4" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="21" cy="-17" r="5" fill="#f2c9a0"/></g>`;
+document.getElementById('bikes').innerHTML=bike(0,'#ffc61a')+bike(70,'#ff8a5c')+bike(190,'#3fd39a');
+let d='';for(let i=0;i<620;i+=70)d+=`<rect x="${i}" y="328" width="36" height="4"/>`;
+document.getElementById('dash').innerHTML=d;
+let w='';for(let i=14;i<370;i+=34)w+=`<rect x="${i}" y="172" width="22" height="11" rx="2"/>`;
+document.getElementById('win').innerHTML=w;
+const cols=['#c9ccd3','#e5484d','#f2f2f2','#ffc61a','#7c8593','#b9a27a','#ffc61a','#4d5562'];
+let c='';
+[[292,0],[340,26]].forEach(([y,off])=>{let cx=-off;while(cx<590){c+=`<use href="#car" x="${cx.toFixed(0)}" y="${y}" fill="${cols[Math.floor(rnd()*cols.length)]}"/>`;cx+=64+rnd()*10}});
+document.getElementById('cars').innerHTML=c;
+
+const box=document.getElementById('cone'),s=box.querySelector('svg');
+const draw=()=>{
+const W=s.clientWidth,H=s.clientHeight,narrow=W<520;
+const x0=narrow?14:30,x1=W-(narrow?14:24),cy=H/2,mx=x1-x0;
+const lvl=[['Preposterous',.98,'#d8d9de'],['Possible',.78,'#ffd9c7'],['Plausible',.58,'#ffbfa1'],['Probable',.36,'#ff8a5c']];
+let o=`<line x1="${x0}" y1="${cy}" x2="${x1}" y2="${cy}" stroke="var(--soft)" stroke-dasharray="4 5"/>`;
+lvl.forEach(([n,f,col])=>{const hh=(H/2-14)*f;o+=`<path d="M${x0} ${cy} L${x1} ${cy-hh} L${x1} ${cy+hh} Z" fill="${col}" opacity=".9"/>`});
+const lx=x0+mx*(narrow?.5:.62);
+lvl.forEach(([n,f])=>{const hh=(H/2-14)*f*(lx-x0)/mx;o+=`<text x="${lx}" y="${cy-hh+17}" font-size="13" font-weight="600" fill="#16181d" style="stroke:none">${n}</text>`});
+o+=`<circle cx="${x0}" cy="${cy}" r="7" fill="var(--ink)"/><text x="${x0+2}" y="${cy+26}" font-size="14" font-weight="700" fill="var(--ink)">Today</text>`;
+o+=`<text x="${x1-4}" y="${cy+20}" text-anchor="end" font-size="13" fill="var(--ink)">Projected: Gridlock 2050</text>`;
+const px=x1-mx*.08,py=cy+(H/2-14)*.6;
+o+=`<path d="M${px} ${py-11} l3.2 7 7.6.8-5.7 5.1 1.6 7.5-6.7-3.9-6.7 3.9 1.6-7.5-5.7-5.1 7.6-.8Z" fill="#00a36c"/>`;
+o+=`<text x="${px-14}" y="${py+5}" text-anchor="end" font-size="14" font-weight="700" fill="var(--green)">Preferred: Connected Cairo</text>`;
+s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(s);draw();
+
+const K='#1f2228';
+const ICON={
+sl:`<circle cx="60" cy="60" r="56" fill="#fff" opacity=".35"/><circle class="glow" cx="60" cy="48" r="34" fill="#fff6b0"/><path d="M42 50 a18 18 0 1 1 36 0 c0 9-7 13-8 22 H50 c-1-9-8-13-8-22Z" fill="#ffc61a" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><rect x="49" y="76" width="22" height="7" rx="2" fill="#fff" stroke="${K}" stroke-width="3"/><rect x="51" y="86" width="18" height="7" rx="2" fill="#fff" stroke="${K}" stroke-width="3"/><g class="sway"><path d="M60 70 V50" stroke="#00734c" stroke-width="3"/><path d="M60 58 C50 57 46 50 47 42 C56 44 60 50 60 58Z" fill="#00a36c"/><path d="M60 54 C70 53 74 46 73 38 C64 40 60 46 60 54Z" fill="#3fd39a"/></g>`,
+bus:`<rect x="20" y="36" width="80" height="44" rx="9" fill="#fff" stroke="${K}" stroke-width="4"/><g fill="#8fd9ff"><rect x="28" y="44" width="16" height="13" rx="2"/><rect x="48" y="44" width="16" height="13" rx="2"/><rect x="68" y="44" width="24" height="13" rx="2"/></g><path d="M72 66 l-6 9 h6 l-4 9 10-12 h-6 l4-6Z" fill="#00a36c"/><circle cx="38" cy="82" r="7" fill="${K}"/><circle cx="82" cy="82" r="7" fill="${K}"/>`,
+car2:`<g stroke="${K}" stroke-width="4"><rect x="18" y="58" width="84" height="20" rx="8" fill="#fff"/><path d="M32 58 L42 42 H78 L88 58Z" fill="#fff"/></g><g fill="#ff8a5c" stroke="${K}" stroke-width="2.5"><circle cx="50" cy="48" r="5"/><circle cx="70" cy="48" r="5"/></g><circle cx="38" cy="80" r="7" fill="${K}"/><circle cx="82" cy="80" r="7" fill="${K}"/>`,
+bike:`<g fill="none" stroke="${K}" stroke-width="4"><circle cx="36" cy="76" r="16" fill="#fff"/><circle cx="84" cy="76" r="16" fill="#fff"/><path d="M36 76 L52 50 H76 L84 76 M52 50 L60 76 L76 50 M50 42 H60 M74 42 L78 50"/></g><circle cx="60" cy="76" r="3" fill="${K}"/>`,
+light:`<rect x="44" y="20" width="32" height="72" rx="10" fill="${K}"/><circle cx="60" cy="36" r="9" fill="#5a1e20"/><circle cx="60" cy="56" r="9" fill="#5a4a10"/><circle cx="60" cy="76" r="9" fill="#0f4a33"/><circle class="blink" cx="60" cy="56" r="9" fill="#ffc61a" opacity=".95"/><rect x="56" y="92" width="8" height="16" fill="${K}"/>`,
+home:`<path d="M22 60 L60 28 L98 60" fill="none" stroke="${K}" stroke-width="5" stroke-linejoin="round"/><rect x="32" y="56" width="56" height="40" fill="#fff" stroke="${K}" stroke-width="4"/><rect x="54" y="72" width="12" height="24" fill="#ff8a5c" stroke="${K}" stroke-width="3"/><g class="sway"><rect x="92" y="78" width="4" height="18" fill="#5a4030"/><circle cx="94" cy="72" r="9" fill="#00a36c"/></g>`,
+mega:`<path d="M26 52 H40 L80 32 V88 L40 68 H26Z" fill="#fff" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M40 68 L46 92 H56 L52 70" fill="#fff" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><g stroke="${K}" stroke-width="4" stroke-linecap="round" class="glow"><path d="M90 48 L100 42"/><path d="M92 60 H104"/><path d="M90 72 L100 78"/></g>`,
+s1:`<circle cx="60" cy="60" r="56" fill="#fff" opacity=".35"/><g fill="#6b6f78"><circle class="puff" cx="36" cy="46" r="9"/><circle class="puff" style="animation-delay:-1s" cx="50" cy="38" r="7"/><circle class="puff" style="animation-delay:-2s" cx="28" cy="34" r="6"/></g><rect x="16" y="64" width="52" height="16" rx="6" fill="#e5484d"/><path d="M24 64 L32 53 H51 L59 64Z" fill="#e5484d"/><rect x="34" y="56" width="8" height="7" fill="#cfe3f5"/><rect x="45" y="56" width="8" height="7" fill="#cfe3f5"/><circle cx="29" cy="82" r="6" fill="${K}"/><circle cx="56" cy="82" r="6" fill="${K}"/><circle cx="78" cy="66" r="18" fill="#ffffff70" stroke="${K}" stroke-width="6"/><line x1="91" y1="79" x2="104" y2="92" stroke="${K}" stroke-width="9" stroke-linecap="round"/>`,
+s2:`<circle cx="60" cy="60" r="56" fill="#fff" opacity=".35"/><g fill="none" stroke-linecap="round"><g stroke="${K}" stroke-width="11"><path d="M60 108 V72 C60 56 30 48 24 26"/><path d="M60 72 V20"/><path d="M60 72 C60 56 90 48 96 26"/></g><g stroke="#fff" stroke-width="3" class="flow"><path d="M60 108 V72 C60 56 30 48 24 26"/><path d="M60 72 V20"/><path d="M60 72 C60 56 90 48 96 26"/></g></g><circle cx="24" cy="20" r="8" fill="#8b8f99"/><circle cx="60" cy="14" r="8" fill="#e5484d"/><path class="sway" d="M96 6 l4.4 9 10 1.1-7.4 6.8 2.1 9.8-9.1-5.2-9.1 5.2 2.1-9.8-7.4-6.8 10-1.1Z" fill="#00a36c" stroke="${K}" stroke-width="2"/>`,
+s3:`<circle cx="60" cy="60" r="56" fill="#fff" opacity=".35"/><path d="M14 80 Q37 70 60 80 Q83 70 106 80 V104 Q83 94 60 104 Q37 94 14 104Z" fill="#fff" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><line x1="60" y1="80" x2="60" y2="104" stroke="${K}" stroke-width="3"/><g class="sway"><path d="M60 80 V34" stroke="#00734c" stroke-width="5"/><path d="M60 58 C43 56 34 44 36 30 C51 32 60 43 60 58Z" fill="#00a36c" stroke="${K}" stroke-width="2"/><path d="M60 48 C76 46 86 33 84 19 C69 21 60 32 60 48Z" fill="#3fd39a" stroke="${K}" stroke-width="2"/></g>`,
+tm:`<g stroke="${K}" stroke-width="3"><circle cx="34" cy="46" r="12" fill="#ffc61a"/><circle cx="86" cy="46" r="12" fill="#2ec98c"/><circle cx="60" cy="40" r="14" fill="#ff8a5c"/><path d="M14 92 Q14 66 34 66 Q54 66 54 92Z" fill="#ffc61a"/><path d="M66 92 Q66 66 86 66 Q106 66 106 92Z" fill="#2ec98c"/><path d="M36 96 Q36 62 60 62 Q84 62 84 96Z" fill="#ff8a5c"/></g>`,
+rf:`<g stroke="${K}" stroke-width="3"><rect x="22" y="78" width="76" height="14" rx="3" fill="#ffc61a"/><rect x="28" y="62" width="70" height="14" rx="3" fill="#2ec98c"/><rect x="20" y="46" width="72" height="14" rx="3" fill="#ff8a5c"/><rect x="34" y="30" width="58" height="14" rx="3" fill="#fff"/></g>`,
+al:`<g stroke="${K}" stroke-width="3"><circle cx="40" cy="40" r="16" fill="#ffc61a"/><circle cx="80" cy="40" r="16" fill="#ff8a5c"/><circle cx="40" cy="80" r="16" fill="#2ec98c"/><circle cx="80" cy="80" r="16" fill="#8fc1ff"/></g>`};
+document.querySelectorAll('svg[data-icon]').forEach(v=>{v.innerHTML=ICON[v.dataset.icon]||''});
+
+const route=()=>{
+const h=decodeURIComponent(location.hash.slice(1)),all=h==='all';
+const el=h&&!all?document.getElementById(h):null,st=el?el.closest('.stage'):null;
+document.querySelectorAll('.stage').forEach(x=>{x.hidden=!(all||x===st)});
+document.querySelectorAll('.bub').forEach(b=>b.classList.toggle('on',b.getAttribute('href')==='#'+(all?'all':st?st.id:'')));
+const les=el?el.closest('.lesson'):null;if(les)les.classList.add('open');
+const tgt=all?document.getElementById('stage1'):el;
+if(tgt)requestAnimationFrame(()=>tgt.scrollIntoView({block:'start'}));
+};
+addEventListener('hashchange',route);route();
+
+document.querySelectorAll('.lesson>header').forEach(hd=>{
+hd.tabIndex=0;hd.setAttribute('role','button');
+const set=()=>hd.setAttribute('aria-expanded',hd.parentElement.classList.contains('open'));
+const tog=()=>{hd.parentElement.classList.toggle('open');set()};
+set();hd.addEventListener('click',tog);
+hd.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog()}});
+});
+}
+</script>
+</body>
+</html>
